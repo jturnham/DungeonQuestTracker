@@ -3,6 +3,8 @@ const {parseSource}=require('./quest-source-parser.cjs');
 assert.equal(parseSource('<main>Experience: 1,350When you return</main>','https://example.com').xp,1350);
 assert.equal(parseSource('<main>XP2,400 35s</main>','https://example.com').xp,2400);
 assert.equal(parseSource('<main>XP120</main>','https://example.com').xp,120);
+assert.equal(parseSource('<main><ol class="qd-chain"><li>650 XP</li><li>2</li></ol></main>','https://example.com').xp,null,'Adjacent chain-step index is not a reward');
+assert.equal(parseSource('<main><ol class="qd-chain"><li>XP650</li></ol>Experience: 4,600</main>','https://example.com').xp,4600,'Only the current quest reward is parsed');
 assert.equal(parseSource('<main>Open in Experience Calculator</main>','https://example.com').xp,null);
 assert.equal(parseSource('<main>No reward provided</main><script>Experience: 99999</script>','https://example.com').xp,null);
 assert.equal(parseSource('<main>Experience: 0</main>','https://wowforever.wclbox.com/en/renwu/1').rewardScope,'classic-or-mixed');

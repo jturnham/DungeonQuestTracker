@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.12 - 2026-12-04
+
+- Quest chains can now be expanded and collapsed by clicking their parent quest, in both regular and compact views. Collapsed chains show their follow-up and ready-to-turn-in counts.
+- Pickup routes now prioritize the closest available pickup at each step, including across zone borders when positions can be compared.
+- Added Passing the Blame, Not on Squealing Terms and Forlorn Necklace, with pickup locations, chain links and published Forever XP rewards.
+- Corrected prerequisites for The Fury Runs Deep, A Moon-Kissed Blade, The Scepter of Celebras, Magics of the Drowned City and Ramstein.
+- Fixed A Frightened Request's return to Tabitha and updated Agamaggan's Blood to use the outdoor elite area above Razorfen Downs.
+- Confirmed published Forever XP for Camp Mojache and Feathermoon Stronghold. Agamaggan's Blood retains its reported reward with the conflicting published value explicitly recorded.
+
 ## 0.6.11 - 2026-11-27
 
 - Corrected four Scholomance XP rewards and confirmed published Forever rewards for 82 previously fallback or provisional quest records.

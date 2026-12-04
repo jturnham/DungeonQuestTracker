@@ -21,72 +21,83 @@ local function Distance(a, b)
     local dx, dy = a.x-b.x, a.y-b.y
     return math.sqrt(dx*dx + dy*dy)
 end
-local function Cost(stops, origin, destination)
-    local cost = origin and #stops > 0 and Distance(origin,stops[1]) or 0
-    for i=2,#stops do cost = cost + Distance(stops[i-1], stops[i]) end
-    if destination and #stops > 0 then cost=cost+Distance(stops[#stops],destination) end
-    return cost
-end
 -- Coordinate-space ordering only: no conversion to travel time or cross-zone distance.
-local function OrderStops(stops, start, origin, destination)
+local function OrderStops(stops, start, origin)
     table.sort(stops, function(a,b) return a.key < b.key end)
     local positioned, unknown = {}, {}
     for _, stop in ipairs(stops) do
         local target = stop.x and positioned or unknown
         target[#target+1] = stop
     end
-    local distances={}
-    for _, a in ipairs(positioned) do distances[a]={} end
-    for i,a in ipairs(positioned) do
-        distances[a][a]=0
-        for j=i+1,#positioned do
-            local b=positioned[j]
-            local value=Distance(a,b)
-            distances[a][b],distances[b][a]=value,value
+    local best, current = {}, origin or start
+    while #positioned > 0 do
+        local choice, distance = 1, nil
+        for i,stop in ipairs(positioned) do
+            local value = current and Distance(current,stop) or 0
+            if not distance or value < distance then choice,distance=i,value end
         end
-    end
-    local best, bestCost = {}, math.huge
-    if #positioned <= 7 then
-        local path, used = {}, {}
-        local function Search(cost)
-            if cost >= bestCost then return end
-            if #path == #positioned then
-                if destination and #path > 0 then cost=cost+Distance(path[#path],destination) end
-                if cost >= bestCost then return end
-                bestCost = cost
-                for i, stop in ipairs(path) do best[i] = stop end
-                return
-            end
-            for i, stop in ipairs(positioned) do
-                if not used[i] and (#path > 0 or not start or stop == start) then
-                    local previous = path[#path]
-                    used[i], path[#path+1] = true, stop
-                    Search(cost + (previous and distances[previous][stop] or (origin and Distance(origin,stop) or 0)))
-                    used[i], path[#path] = nil, nil
-                end
-            end
-        end
-        Search(0)
-    else
-        -- Bound work for larger catalogues; nearest-neighbour from each possible start.
-        for first=1,#positioned do
-            if not start or positioned[first] == start then
-            local path, used = {positioned[first]}, {[first]=true}
-            while #path < #positioned do
-                local choice, distance
-                for i, stop in ipairs(positioned) do
-                    local value = not used[i] and distances[path[#path]][stop]
-                    if value and (not distance or value < distance) then choice, distance = i, value end
-                end
-                used[choice], path[#path+1] = true, positioned[choice]
-            end
-            local cost = Cost(path,origin,destination)
-            if cost < bestCost then best, bestCost = path, cost end
-            end
-        end
+        current=table.remove(positioned,choice)
+        best[#best+1]=current
     end
     for _, stop in ipairs(unknown) do best[#best+1] = stop end
     return best
+end
+
+-- Project onto a shared continent before comparing pickups across zone borders.
+-- Without a valid projection, only coordinates on the same map are comparable.
+local function NearestStops(stops,player,maps)
+    if not player or not maps then return stops end
+    local projections={}
+    local function Point(mapID,x,y)
+        if not mapID or not x or not y then return end
+        if projections[mapID]==nil then
+            local parent=mapID
+            if C_Map and type(C_Map.GetMapInfo)=="function" and type(C_Map.GetMapRectOnMap)=="function" then
+                for _=1,12 do
+                    local ok,info=pcall(C_Map.GetMapInfo,parent)
+                    if not ok or type(info)~="table" then break end
+                    if info.mapType==2 then
+                        local good,l,r,t,b=pcall(C_Map.GetMapRectOnMap,mapID,parent)
+                        local function Valid(v) return type(v)=="number" and v==v and v>=0 and v<=1 end
+                        if good and Valid(l) and Valid(r) and Valid(t) and Valid(b) and r>l and b>t then
+                            projections[mapID]={mapID=parent,left=l,top=t,width=r-l,height=b-t}
+                        end
+                        break
+                    end
+                    parent=info.parentMapID
+                    if not parent then break end
+                end
+            end
+            projections[mapID]=projections[mapID] or false
+        end
+        local rect=projections[mapID]
+        if rect then return {mapID=rect.mapID,x=rect.left*100+x*rect.width,y=rect.top*100+y*rect.height} end
+        return {mapID=mapID,x=x,y=y}
+    end
+    local current=Point(player.mapID,player.x,player.y)
+    if not current then return stops end
+    local points,used,result={},{},{}
+    for i,stop in ipairs(stops) do points[i]=Point(maps:ResolveLocation(stop.location),stop.x,stop.y) end
+    for _=1,#stops do
+        local choice,distance,fallback
+        for i,stop in ipairs(stops) do
+            if not used[i] then
+                fallback=fallback or i
+                local point=points[i]
+                if current and point and current.mapID==point.mapID then
+                    local value=Distance(current,point)
+                    if not distance or value<distance or (value==distance and stop.key<stops[choice].key) then
+                        choice,distance=i,value
+                    end
+                end
+            end
+        end
+        choice=choice or fallback
+        used[choice]=true
+        result[#result+1]=stops[choice]
+        current=points[choice]
+    end
+    return result
 end
 
 local factionHubs = {
@@ -264,8 +275,7 @@ function DQT:GetDungeonPickupRoute(key, startZone, context)
         local location=dungeon.entrance or {name=dungeon.name.." entrance (location unverified)",zone=dungeon.location or "Unknown entrance"}
         local x,y=Coordinates(location)
         result.destination={kind="entrance",key="entrance:"..keys[1],location=location,quests={},x=x,y=y,provisional=not location.verifiedForever}
-        -- Only an entrance in the last zone can influence that zone's pickup ordering.
-        -- A return to an earlier zone remains an explicit destination, not a guessed transport leg.
+        -- Visit the entrance after pickups; it must not change nearest-pickup priority.
     end
     for _, zone in ipairs(result.zones) do
         local anchor = not manual and cluster and zone==cluster.zone and cluster.stop.x and cluster.stop or nil
@@ -278,15 +288,24 @@ function DQT:GetDungeonPickupRoute(key, startZone, context)
         table.sort(spaceKeys)
         for _,space in ipairs(spaceKeys) do
             local stops=spaces[space]
-            local mapID=(player or result.destination) and self.PickupMap and self.PickupMap:ResolveLocation(stops[1].location)
+            local mapID=player and self.PickupMap and self.PickupMap:ResolveLocation(stops[1].location)
             local origin=not manual and zone==startZone and player and mapID==player.mapID and player or nil
-            local finish=result.destination
-            if not finish or zone~=result.zones[#result.zones] or not finish.x or not mapID
-                or self.PickupMap:ResolveLocation(finish.location)~=mapID then finish=nil end
             local fixed=not origin and anchor and (anchor.location.mapID or "zone")== (stops[1].location.mapID or "zone") and anchor or nil
-            for _,stop in ipairs(OrderStops(stops,fixed,origin,finish)) do result.stops[#result.stops+1]=stop end
+            for _,stop in ipairs(OrderStops(stops,fixed,origin)) do result.stops[#result.stops+1]=stop end
             if origin then result.startReason=(result.readyReturns and #result.readyReturns>0 and "Starting after the ready prerequisite returns. " or "Starting from your current map position. ").."Recorded coordinates suggest the order; terrain and travel times are not modeled." end
         end
+    end
+    if not manual and player and #result.stops>0 then
+        result.stops=NearestStops(result.stops,player,self.PickupMap)
+        local seen={}
+        result.zones={}
+        for _,stop in ipairs(result.stops) do
+            local zone=stop.location.zone
+            if not seen[zone] then seen[zone]=true; result.zones[#result.zones+1]=zone end
+        end
+        result.startZone=result.zones[1]
+        result.startReason=(result.readyReturns and #result.readyReturns>0 and "Starting after the ready prerequisite returns. " or "Starting from your current map position. ")
+            .."Always choosing the nearest remaining positioned pickup on comparable maps. Distances are approximate; terrain and travel times are not modeled."
     end
     for _, list in ipairs({result.blocked,result.inside,result.unknown,result.progress}) do
         table.sort(list,function(a,b) return a.questID < b.questID end)

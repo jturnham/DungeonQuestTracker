@@ -7,8 +7,13 @@ function parseSource(html,url) {
  const $=load(html),title=$('h1').first().text().trim();
  $('script,style,nav,header,footer').remove();
  const text=$('main').length?$('main').text():$('body').text();
- const xp=text.match(/\bExperience(?:\s*\(Classic Era\))?\s*[:：]?\s*([\d,]+)(?![\d,])/i)
-  ||text.match(/\bXP\s*([\d,]+)(?![\d,])/);
+ const rewards=($('main').length?$('main'):$('body')).clone();
+ // A neighbouring chain step's XP must not become this quest's reward.
+ // Flattened markup can join "650 XP" to the next step's index as "650 XP2".
+ rewards.find('.qd-chain,.qd-chain-sub').remove();
+ const rewardText=rewards.text();
+ const xp=rewardText.match(/\bExperience(?:\s*\(Classic Era\))?\s*[:：]?\s*([\d,]+)(?![\d,])/i)
+  ||rewardText.match(/\bXP\s*([\d,]+)(?![\d,])/);
  const required=new Set(),previous=new Set();
  function IDs(elements,target) {
   elements.find('a[href]').each((_,anchor)=>{

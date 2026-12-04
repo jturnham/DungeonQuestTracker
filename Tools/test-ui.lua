@@ -15,6 +15,35 @@ assert(grouped[3].chainDepth == 2 and grouped[3].visibleParent == 900002, "Follo
 assert(input[2].questID == 900004 and not input[1].chainDepth, "Grouping does not mutate source status")
 local filtered = ui:GroupChecklistQuests({Entry(900003), Entry(900004)})
 assert(filtered[1].chainRoot == 900001 and not filtered[1].visibleParent, "Filtered ancestors retain chain identity")
+local oldChains, oldExpanded, oldCompact = ui.expandedChains, ui.expandedQuests, ui.IsCompact
+ui.expandedChains, ui.expandedQuests = {}, {}
+local status={key="ragefire-chasm",dungeon=DQT.dungeons["ragefire-chasm"],quests=input,counts={missing=4}}
+input[3].state="ready"
+ui:ShowDungeon(status)
+local rows=ui.frame.rows
+assert(rows[1]:IsShown() and not rows[2]:IsShown() and not rows[3]:IsShown() and rows[4]:IsShown(),"Chains start collapsed without hiding unrelated quests")
+assert(rows[1].title:GetText():find("2 follow-ups; 1 ready",1,true),"Collapsed parent advertises hidden ready follow-ups")
+rows[1].scripts.OnClick(rows[1])
+assert(rows[2]:IsShown() and rows[3]:IsShown(),"Opening a parent reveals the full chain in one click")
+rows[2].scripts.OnClick(rows[2])
+assert(not rows[3]:IsShown(),"Nested branches can be collapsed independently")
+rows[1].scripts.OnClick(rows[1])
+assert(not rows[2]:IsShown() and not rows[3]:IsShown(),"Closing a parent hides its whole subtree")
+rows[1].scripts.OnClick(rows[1])
+assert(not rows[3]:IsShown(),"Reopening a parent preserves nested collapse state")
+rows[2].scripts.OnClick(rows[2])
+assert(rows[3]:IsShown(),"Nested branches can be reopened independently")
+ui:RenderChecklist(status)
+assert(rows[3]:IsShown(),"Quest refresh preserves chain expansion")
+ui.IsCompact=function() return true end
+ui:RenderChecklist(status)
+rows[1].scripts.OnClick(rows[1])
+assert(not rows[2]:IsShown() and not rows[3]:IsShown(),"Compact parent clicks also collapse the chain")
+rows[1].scripts.OnClick(rows[1])
+assert(rows[3]:IsShown(),"Compact parent clicks reopen the chain")
+ui:ShowDungeon({key=status.key,dungeon=status.dungeon,quests={Entry(900003)},counts={missing=1}})
+assert(rows[1]:IsShown(),"A filtered-out ancestor cannot hide the remaining follow-up")
+ui.expandedChains, ui.expandedQuests, ui.IsCompact = oldChains, oldExpanded, oldCompact
 chain[900001].followUpOf = 900003
 assert(#ui:GroupChecklistQuests(input) == 4, "Malformed cycles do not hang or lose rows")
 DQT.GetQuest = originalGetQuest

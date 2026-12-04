@@ -34,6 +34,41 @@ do
     local plan=DQT:GetDungeonPickupRoute("zul-farrak")
     assert(plan.stops[1].x==90 and plan.stops[3].x==10 and plan.destination.x==5,"Exact same-map origin and endpoint produce minimum line route")
     assert(plan.startReason:find("map position",1,true),"Position-based start is explicit")
+    local originalPosition,originalInfo=C_Map.GetPlayerMapPosition,C_Map.GetMapInfo
+    local originalMembers=dungeon.quests
+    dungeon.quests={800001,800002}
+    DQT.quests[800001].pickup.coordinates="11, 50"
+    DQT.quests[800002].pickup.coordinates="10, 55"
+    dungeon.entrance.coordinates="11, 50"
+    C_Map.GetPlayerMapPosition=function() return {GetXY=function() return 0.1,0.5 end} end
+    plan=DQT:GetDungeonPickupRoute("zul-farrak")
+    assert(plan.stops[1].quests[1].questID==800001,"Closest pickup wins even when ending at the entrance would favor visiting the farther pickup first")
+    DQT.quests[800003].pickup.coordinates="12, 50"
+    dungeon.quests=originalMembers
+    plan=DQT:GetDungeonPickupRoute("zul-farrak")
+    assert(plan.stops[2].quests[1].questID==800003,"Each subsequent pickup is nearest to the previous pickup")
+    dungeon.quests={800001,800002}
+    DQT.quests[800001].pickup.coordinates="10, 50"
+    DQT.quests[800002].pickup={name="Across border",zone="Other Zone",coordinates="2, 50",mapID=20}
+    C_Map.GetPlayerMapPosition=function() return {GetXY=function() return 0.98,0.5 end} end
+    C_Map.GetMapInfo=function(id)
+        if id==100 then return {name="Continent",mapType=2} end
+        if id==10 or id==20 then return {name=id==10 and "Test Zone" or "Other Zone",mapType=3,parentMapID=100} end
+    end
+    C_Map.GetMapRectOnMap=function(id) if id==10 then return 0,0.5,0,1 elseif id==20 then return 0.5,1,0,1 end end
+    plan=DQT:GetDungeonPickupRoute("zul-farrak")
+    assert(plan.stops[1].quests[1].questID==800002 and plan.startZone=="Other Zone","A nearby pickup across a zone border wins over a distant pickup in the current zone")
+    C_Map.GetMapRectOnMap=function() error("Projection unavailable") end
+    plan=DQT:GetDungeonPickupRoute("zul-farrak")
+    assert(plan.stops[1].quests[1].questID==800001,"Unavailable projection safely keeps separate map coordinate spaces")
+    C_Map.GetMapRectOnMap=nil
+    C_Map.GetMapInfo,C_Map.GetPlayerMapPosition=originalInfo,originalPosition
+    dungeon.quests=originalMembers
+    DQT.quests[800001].pickup.coordinates="10, 50"
+    DQT.quests[800002].pickup={name="Giver 800002",zone="Test Zone",coordinates="50, 50",mapID=10}
+    DQT.quests[800003].pickup.coordinates="90, 50"
+    dungeon.entrance.coordinates="5, 50"
+    plan=DQT:GetDungeonPickupRoute("zul-farrak")
     local pins=maps:GetPins(plan,10)
     assert(#pins==4 and pins[4].entrance,"Entrance has its own pin")
     local oldPosition=C_Map.GetPlayerMapPosition

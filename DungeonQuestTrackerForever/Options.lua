@@ -39,7 +39,7 @@ DQT.optionDefinitions = {
     {key="pickups.includeGray", label="Include gray pickup quests"},
     {key="pickups.includeBreadcrumbs", label="Include optional pickup breadcrumbs"},
     {key="pickups.includeClass", label="Include my class pickup quests"},
-    {key="pickups.usePlayerPosition", label="Start pickups from my map position", tip="Uses a valid player position only on the same map as recorded stops; otherwise uses the current-zone cluster."},
+    {key="pickups.usePlayerPosition", label="Start pickups from my map position", tip="Prioritizes the nearest positioned pickup at every step, including across zone borders when map coordinates can be compared. Falls back to recorded zone and transport ordering when positions are unavailable."},
     {key="pickups.finishAtEntrance", label="Finish pickup routes at the entrance", tip="Uses recorded entrance approaches where available. Unknown entrances remain text-only; cross-zone travel is not optimized."},
     {section="Travel"},
     {key="travel.useHearthstone",label="Include a ready Hearthstone in pickup routes",tip="Requires a known bind destination and a Hearthstone in your bags. A second use needs a sourced guaranteed minimum journey covering the hour cooldown; flight-time estimates never count. Confirm an existing bind at its inn, or bind again to record it automatically."},

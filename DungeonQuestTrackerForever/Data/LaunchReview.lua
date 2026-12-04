@@ -1254,3 +1254,66 @@ for id,levels in pairs({
     for _,source in ipairs(quest.sourceURLs) do if source==url then found=true end end
     if not found then quest.sourceURLs[#quest.sourceURLs+1]=url end
 end
+
+-- December 4: distinguish the investigation objective from the actual turn-in.
+local frightened=DQT.quests[92401]
+frightened.turnIn=frightened.pickup
+frightened.objectives="Investigate Edward Heartweaver's body in the graveyard in Ruins of Lordaeron, then return to Tabitha Heartweaver at the Sepulcher in Silverpine Forest."
+frightened.verification.turnIn="2026-12-04: Forever quest completion text and acquisition reports confirm Tabitha as the turn-in; Edward's body only grants objective credit."
+frightened.sourceURLs[#frightened.sourceURLs+1]="https://db.icy-veins.com/wow-forever/quests/92401"
+frightened.sourceURLs[#frightened.sourceURLs+1]="https://www.wowhead.com/forever/quest=92401/a-frightened-request"
+
+local kog=Location("Kog'thug the Brave","Shen'dralas","72.6, 31.4")
+local quolga=Location("Quolga the Wise","Shen'dralas","58.1, 15.0")
+AddDungeonQuest("maraudon",93601,{name="Passing the Blame",minLevel=35,questLevel=45,foreverXp=390,
+    pickup=Location("Woodwyrd","Shen'dralas","69.5, 71.9"),turnIn=kog,followUpOf=93404,
+    source="https://db.icy-veins.com/wow-forever/quests/93601",
+    objectives="After Rot and Regret, speak with Kog'thug the Brave at Bristleback Retreat in Shen'dralas."})
+local blood=DQT.quests[93604]
+blood.followUpOf=93601
+blood.prerequisites={{questID=93601,relationship="required",note="Complete Passing the Blame with Kog'thug the Brave."}}
+blood.objectives="Use the Cauldron of Agamaggan's Blood in the outdoor elite area above the Razorfen Downs entrance (The Barrens, about 49.1, 93.3), defeat the summoned creature and return its blood to Kog'thug. Entering the instance is no longer required."
+blood.xpGuide,blood.xpReported=nil,true
+blood.verification.sourceReview="2026-12-04: November 17 hotfix reclassified this as an outdoor elite quest; current acquisition reports corroborate the cauldron outside the instance."
+blood.verification.conflict="The current databases list 4,900 XP; an earlier player report records 8,150 XP. The report's level/build is unknown. Retaining the reported amount pending a current-client reward observation."
+blood.verification.xpReview="2026-12-04: source conflict retained explicitly; the outdoor-location hotfix does not independently establish a replacement XP reward."
+blood.sourceURLs[#blood.sourceURLs+1]="https://db.icy-veins.com/wow-forever/quests/93604"
+blood.sourceURLs[#blood.sourceURLs+1]="https://www.bluetracker.gg/wow/topic/eu-en/24315281-wow-forever-hotfixes-december-3-2026/"
+AddDungeonQuest("maraudon",93606,{name="Not on Squealing Terms",minLevel=35,questLevel=45,foreverXp=3900,
+    pickup=kog,turnIn=quolga,followUpOf=93604,source="https://db.icy-veins.com/wow-forever/quests/93606",
+    objectives="Collect five Vibrant Flowers in the Forlorn Gardens, combine them into a Benevolent Bouquet, then deliver it and the provided blood to Quolga the Wise."})
+AddDungeonQuest("maraudon",93609,{name="Forlorn Necklace",minLevel=35,questLevel=45,foreverXp=4850,
+    pickup=Location("Forlorn Necklace (reward from Not on Squealing Terms)","Shen'dralas"),
+    turnIn=Location("Mithera","Shen'dralas","53.2, 75.9"),followUpOf=93606,
+    source="https://db.icy-veins.com/wow-forever/quests/93609",
+    objectives="Use the Forlorn Necklace in your bags to start this quest, then return it to Mithera at the temple of Shen'dralas."})
+DQT.quests[93609].pickupType="drop"
+-- Preserve both dungeon origins, with the global turn-in planner deduplicating IDs.
+for _,id in ipairs({93601,93606,93609}) do table.insert(DQT.dungeons["razorfen-downs"].quests,id) end
+table.insert(DQT.dungeons["maraudon"].quests,93604)
+for id,gate in pairs({
+    [378]={parent=303,title="The Dark Iron War",external=true},
+    [95036]={parent=95034,title="The Debt",external=true},
+    [7046]={parent=7044,title="Legends of Maraudon"},
+    [95788]={parent=95786,title="An Acquaintance in Southshore"},
+}) do
+    local quest=DQT.quests[id]
+    quest.prerequisites={{questID=gate.parent,relationship="required",external=gate.external,note="Complete "..gate.title.." first."}}
+    if not gate.external then quest.followUpOf=gate.parent end
+    quest.verification.prerequisites="2026-12-04: exact acquisition gate corroborated by the Forever series and quest completion reports."
+    quest.sourceURLs[#quest.sourceURLs+1]="https://www.wowhead.com/forever/quest="..id
+end
+DQT.quests[6163].prerequisites={
+    {questID=6135,external=true,relationship="required",note="Complete Duskwing, Oh How I Hate Thee... for Nathanos Blightcaller."},
+    {questID=6136,external=true,relationship="required",note="Also complete The Corpulent One for Nathanos Blightcaller."},
+}
+DQT.quests[6163].verification.prerequisites="2026-12-04: both Nathanos elite quests are required; a single series path must not omit the other branch."
+DQT.quests[6163].sourceURLs[#DQT.quests[6163].sourceURLs+1]="https://www.wowhead.com/forever/quest=6163/ramstein"
+for _,id in ipairs({7492,7494}) do
+    local quest=DQT.quests[id]
+    local url="https://db.icy-veins.com/wow-forever/quests/"..id
+    quest.foreverXp,quest.xpPublished,quest.xpSource=1500,true,url
+    quest.xpGuide,quest.xpEstimate,quest.xpReported,quest.xpOutdated=nil,nil,nil,nil
+    quest.sourceURLs[#quest.sourceURLs+1]=url
+    quest.verification.xpReview="2026-12-04: individual Forever reward record explicitly lists 1,500 XP; this replaces the Classic-fallback provenance without changing the amount."
+end

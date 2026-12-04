@@ -608,10 +608,17 @@ function UI:GroupChecklistQuests(quests)
             end
         end
         local function Append(entry)
-            if emitted[entry.questID] then return end
+            if emitted[entry.questID] then return 0, 0 end
             emitted[entry.questID] = true
             result[#result + 1] = entry
-            for _, child in ipairs(children[entry.questID] or {}) do Append(child) end
+            local count, ready = 0, 0
+            for _, child in ipairs(children[entry.questID] or {}) do
+                local descendants, childReady = Append(child)
+                count = count + 1 + descendants
+                ready = ready + childReady + (child.state == "ready" and 1 or 0)
+            end
+            entry.chainChildren, entry.chainReady = count, ready
+            return count, ready
         end
         for _, entry in ipairs(entries) do if not entry.visibleParent then Append(entry) end end
         for _, entry in ipairs(entries) do Append(entry) end
@@ -620,11 +627,26 @@ function UI:GroupChecklistQuests(quests)
 end
 
 function UI:PositionChecklistRows(status)
-    local y = 0
+    local y, hidden, open = 0, {}, {}
+    self.expandedChains = self.expandedChains or {}
     for index, questStatus in ipairs(status.quests or {}) do
         local row = self.frame.rows[index]
-        if row then
+        local parent = questStatus.visibleParent
+        local chainOpen = self.expandedChains[questStatus.questID]
+        if chainOpen == nil then chainOpen = parent ~= nil end
+        open[questStatus.questID] = chainOpen
+        hidden[questStatus.questID] = parent and (hidden[parent] or not open[parent]) or false
+        if row and hidden[questStatus.questID] then row:Hide()
+        elseif row then
             local compact = self:IsCompact()
+            local branch = (questStatus.chainChildren or 0) > 0
+            local title = row.checklistTitle
+            if branch then
+                title = title .. string.format(" (%d follow-ups%s)", questStatus.chainChildren,
+                    (questStatus.chainReady or 0) > 0 and string.format("; %d ready", questStatus.chainReady) or "")
+                if compact then title = (chainOpen and "- " or "+ ") .. title end
+            end
+            row.title:SetText(title)
             local expanded = not compact and QuestIsExpanded(questStatus.questID)
             local headerHeight = math.max(compact and 24 or collapsedHeight, row.title:GetStringHeight() + (compact and 8 or 12))
             local height = headerHeight
@@ -639,7 +661,8 @@ function UI:PositionChecklistRows(status)
             row.detail:SetShown(expanded)
             row.reason:SetShown(expanded)
             if row.party then row.party:SetShown(expanded) end
-            row.toggle:SetText(expanded and "-" or "+")
+            row.toggle:SetText((branch and chainOpen or not branch and expanded) and "-" or "+")
+            row:Show()
             y = y + height + (compact and 4 or rowGap)
         end
     end
@@ -734,6 +757,7 @@ function UI:RenderChecklist(status)
             row.title:SetWidth(width-200)
             row.title:SetText(string.format(DQT.L["%s (#%d)"], name, questStatus.questID))
         end
+        row.checklistTitle = row.title:GetText()
         row.title:SetFontObject(DQT:GetOption("display.largeText") and "GameFontNormalLarge" or "GameFontNormal")
         row.detail:SetText("Pickup: " .. FormatLocation(quest.pickup) .. " | Turn in: " .. FormatLocation(quest.turnIn) .. prereqText)
         local chainNotes = {}
@@ -770,9 +794,18 @@ function UI:RenderChecklist(status)
         end)
         if row.party then row.party:SetText(DQT:GetPartyQuestSummary(status.key, questStatus.questID)) end
         row:SetScript("OnClick", function()
-            if UI:IsCompact() then return end
+            local branch = (questStatus.chainChildren or 0) > 0
+            if branch then
+                UI.expandedChains = UI.expandedChains or {}
+                local chainOpen = UI.expandedChains[questStatus.questID]
+                if chainOpen == nil then chainOpen = questStatus.visibleParent ~= nil end
+                UI.expandedChains[questStatus.questID] = not chainOpen
+            elseif UI:IsCompact() then return end
             UI.expandedQuests = UI.expandedQuests or {}
-            UI.expandedQuests[questStatus.questID] = not UI.expandedQuests[questStatus.questID]
+            if not UI:IsCompact() then
+                UI.expandedQuests[questStatus.questID] = branch and UI.expandedChains[questStatus.questID]
+                    or not branch and not UI.expandedQuests[questStatus.questID]
+            end
             UI:PositionChecklistRows(status)
         end)
         row:Show()

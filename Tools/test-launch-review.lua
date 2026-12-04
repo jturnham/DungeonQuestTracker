@@ -76,6 +76,38 @@ do
     assert(DQT.quests[94972].objectives:find("Tran'gul",1,true) and DQT.quests[94975].objectives:find("Da'grosh",1,true),"Quest instructions agree with the corrected contacts")
     assert(DQT.quests[720].preparationOnly and DQT.quests[720].pickupType=="object" and DQT.quests[720].foreverXp==1350,"Uldaman map preparation has its own source and reward")
     assert(DQT.quests[721].followUpOf==720 and DQT.quests[3528].followUpOf==4787,"Map and Hakkar acquisition chains are linked")
+    assert(DQT.quests[92401].turnIn.name=="Tabitha Heartweaver" and DQT.quests[92401].turnIn.zone=="Silverpine Forest","The investigation corpse is not the Frightened Request turn-in")
+    assert(DQT.quests[93604].objectives:find("outdoor elite area",1,true) and DQT.quests[93604].xpReported
+        and DQT.quests[93604].foreverXp==8150 and DQT.quests[93604].verification.conflict:find("4,900",1,true),"Outdoor hotfix and XP conflict are independently represented")
+    for id,parent in pairs({[93601]=93404,[93604]=93601,[93606]=93604,[93609]=93606}) do
+        assert(DQT.quests[id].followUpOf==parent and DQT.quests[id].prerequisites[1].questID==parent,"Shen'dralas return-chain IDs are linked")
+    end
+    assert(DQT.quests[93601].foreverXp==390 and DQT.quests[93606].foreverXp==3900 and DQT.quests[93609].foreverXp==4850,"Exact-ID published follow-up rewards")
+    assert(DQT.quests[93609].pickupType=="drop" and DQT.quests[93609].turnIn.name=="Mithera","Necklace reward starts the final hand-in")
+    for _,id in ipairs({7492,7494}) do
+        local xp,source=DQT:GetQuestRewardXP(DQT.quests[id])
+        assert(xp==1500 and source=="Forever (published)","Dire Maul introductions use their explicit Forever reward provenance")
+    end
+    done,active,ready={},{},{}
+    player.level,player.faction,player.class=60,"Alliance","PALADIN"
+    for id,parent in pairs({[378]=303,[7046]=7044,[95788]=95786}) do
+        assert(DQT:GetQuestAvailability(DQT.quests[id],player)=="locked","Missing exact prerequisite blocks pickup: "..id)
+        active[parent]=true
+        assert(DQT:GetQuestAvailability(DQT.quests[id],player)=="locked","Active prerequisite is not completed: "..id)
+        done[parent]=true
+        assert(DQT:GetQuestAvailability(DQT.quests[id],player)=="available","Completed prerequisite unlocks pickup: "..id)
+    end
+    player.faction="Horde"
+    assert(DQT:GetQuestAvailability(DQT.quests[95036],player)=="locked","Moon-Kissed Blade requires The Debt")
+    done[95034]=true
+    assert(DQT:GetQuestAvailability(DQT.quests[95036],player)=="available")
+    assert(DQT:GetQuestAvailability(DQT.quests[6163],player)=="locked")
+    done[6135]=true
+    assert(DQT:GetQuestAvailability(DQT.quests[6163],player)=="locked","Duskwing alone does not unlock Ramstein")
+    done[6135],done[6136]=nil,true
+    assert(DQT:GetQuestAvailability(DQT.quests[6163],player)=="locked","The Corpulent One alone does not unlock Ramstein")
+    done[6135]=true
+    assert(DQT:GetQuestAvailability(DQT.quests[6163],player)=="available","Both Nathanos elite quests unlock Ramstein")
     DQT.IsQuestComplete,DQT.IsQuestActive,DQT.GetPlayerContext,DQT.GetQuestState=oldComplete,oldActive,oldContext,oldState
     print("Launch review passed: both patrol steps, complete Recipe chain, duplicate-name isolation, real preparation routes/returns, faction/level gates and unknown XP")
 end
